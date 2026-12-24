@@ -93,43 +93,66 @@ def _summary(raw: dict, url: str) -> dict:
             'duration': raw.get('duration'), 'url': raw.get('webpage_url') or url}
 
 
+# TikTok and others label tracks with ISO 639-2/3 codes ('eng-US'); compare them as two letters.
+_ISO3 = {'ara': 'ar', 'cmn': 'zh', 'deu': 'de', 'eng': 'en', 'fra': 'fr', 'hin': 'hi', 'ind': 'id', 'ita': 'it',
+         'jpn': 'ja', 'kor': 'ko', 'nld': 'nl', 'pol': 'pl', 'por': 'pt', 'rus': 'ru', 'spa': 'es', 'tha': 'th',
+         'tur': 'tr', 'ukr': 'uk', 'vie': 'vi', 'zho': 'zh'}
+
+
+def _lang(code) -> str:
+    """Bare language of a track key or language tag: 'pt-BR-orig' -> 'pt', 'eng-US' -> 'en'."""
+    base = str(code or '').split('-')[0].lower()
+    return _ISO3.get(base, base)
+
+
+def _is_youtube(info: dict) -> bool:
+    return str(info.get('extractor_key') or info.get('extractor') or '').lower().startswith('youtube')
+
+
 def select_caption(info: dict, language: str = 'auto') -> dict | None:
     """Select at most one track and keep provenance separate from yt-dlp's clean JSON."""
     manual = {k: v for k, v in (info.get('subtitles') or {}).items() if v and k != 'live_chat'}
     automatic = {k: v for k, v in (info.get('automatic_captions') or {}).items() if v and k != 'live_chat'}
-    youtube = str(info.get('extractor_key') or info.get('extractor') or '').lower().startswith('youtube')
-    originals = sorted(k for k in automatic if youtube and k.endswith('-orig'))
+    originals = sorted(k for k in automatic if _is_youtube(info) and k.endswith('-orig'))
+    declared = info.get('language')
     original = originals[0][:-5] if len(originals) == 1 else None
-    if len(originals) > 1:  # Multi-audio (dubbed) video: one -orig per audio track; metadata names the spoken one.
-        spoken = str(info.get('language') or '').split('-')[0]
-        original = next((k[:-5] for k in originals if k[:-5].split('-')[0] == spoken), None) if spoken else None
-    target = language if language != 'auto' else original or info.get('language')
+    if len(originals) > 1 and declared:  # Dubbed video: one -orig per audio track; metadata names the spoken one.
+        same = [k[:-5] for k in originals if _lang(k) == _lang(declared)]
+        original = declared if declared in same else next(iter(same), None)
+    explicit = language != 'auto'
+    regional = explicit and '-' in language.removesuffix('-orig')
+    target = language if explicit else original or declared
     def matches(key):
         base = key.removesuffix('-orig')
-        if language != 'auto':
-            return key == target or base == target or ('-' not in language and base.split('-')[0] == target)
-        return target and (base == target or base.split('-')[0] == str(target).split('-')[0])
+        if key == target or base == target:
+            return True
+        # A requested region accepts a track without one, never a different region.
+        return bool(target) and _lang(base) == _lang(target) and not (regional and '-' in base)
+    def rank(key):
+        base = key.removesuffix('-orig')
+        # An explicit language means what is spoken: a plain 'pt' next to 'pt-orig' is a machine translation.
+        return (regional and base != target, explicit and key not in originals, key != target,
+                key != f'{target}-orig', base != declared, key)
     def english_first(key):  # Unknown source language: prefer English over alphabetical order.
-        return key.removesuffix('-orig').split('-')[0] != 'en', key
+        return _lang(key) != 'en', key
     for kind, tracks in (('manual', manual), ('automatic', automatic)):
-        keys = sorted(tracks, key=english_first)
-        if target:
-            # An explicit language means what is spoken: a plain 'pt' next to 'pt-orig' is a machine translation.
-            keys = sorted((k for k in keys if matches(k)), key=lambda k: (
-                language != 'auto' and k not in originals, k != target, k != f'{target}-orig', k))
+        keys = sorted((k for k in tracks if matches(k)), key=rank) if target else sorted(tracks, key=english_first)
         if keys:
             key = keys[0]
-            # Auto mode must prefer original ASR to translated/dubbed metadata.
-            if kind == 'automatic' and language == 'auto' and originals:
-                # Never alphabetical: with several dubs that picked e.g. ar-orig for an English video.
-                key = f'{original}-orig' if original else min(originals, key=english_first)
+            # Auto mode must prefer original ASR to translated/dubbed metadata. A dub in some
+            # other language is not evidence: keep the declared language when no -orig matches it.
+            if kind == 'automatic' and not explicit and originals:
+                if original:
+                    key = f'{original}-orig'
+                elif not target:
+                    key = min(originals, key=english_first)
             base = key.removesuffix('-orig')
-            provenance = 'original' if original and base.split('-')[0] == original.split('-')[0] else 'unknown'
-            if language != 'auto' and original and base.split('-')[0] != original.split('-')[0]:
+            provenance = 'original' if original and _lang(base) == _lang(original) else 'unknown'
+            if explicit and original and _lang(base) != _lang(original):
                 provenance = 'requested translation'
             return {'key': key, 'language': base, 'kind': kind, 'provenance': provenance}
     # Unknown language evidence: select one available track, visibly labeled unknown.
-    if language == 'auto':
+    if not explicit:
         for kind, tracks in (('manual', manual), ('automatic', automatic)):
             if tracks:
                 key = min(tracks, key=english_first)
@@ -144,11 +167,16 @@ def fetch_captions(url: str, out_dir: Path, *, sub_lang='auto', cookies_file=Non
     result = {'video_path': None, 'subtitle_path': None, 'info': {'url': url}, 'downloaded': False,
               'run_dir': str(run), 'info_path': None, 'caption_track': None, 'errors': []}
     try:
-        # Lazy extractors (TikTok, etc.) leave subtitles empty unless write flags
-        # are on. --sub-langs -all still writes no files; it only fills metadata.
-        _run([*_common(run, auth), '--skip-download', '--write-info-json',
-              '--write-subs', '--write-auto-subs', '--sub-langs', '-all', '--', url])
+        metadata = [*_common(run, auth), '--skip-download', '--write-info-json']
+        _run([*metadata, '--no-write-subs', '--no-write-auto-subs', '--', url])
         info = _read_metadata(info_path)
+        if not (info.get('subtitles') or info.get('automatic_captions') or _is_youtube(info)):
+            # Lazy extractors (TikTok, etc.) leave subtitles empty unless write flags are on.
+            # --sub-langs -all still writes no files. Not for YouTube, where these flags also
+            # list a machine translation of every manual track ('fr-de': French from German).
+            info_path.unlink()
+            _run([*metadata, '--write-subs', '--write-auto-subs', '--sub-langs', '-all', '--', url])
+            info = _read_metadata(info_path)
         result.update(info=_summary(info, url), info_path=str(info_path))
         track = select_caption(info, sub_lang)
         if not track:

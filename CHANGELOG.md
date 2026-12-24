@@ -9,9 +9,9 @@ First release of the NoviZXC fork, based on upstream 0.3.2.
 ### Fixed
 - Dubbed YouTube videos use the captions of the language actually spoken instead of the alphabetically first dub (upstream #247, #257; fix by @hass-87 in upstream PR #292).
 - YouTube auto-captions no longer repeat every line about three times (upstream #281; same PR #292).
-- TikTok and other lazy extractors report their captions (upstream #268; fix by @kevin9327 in upstream PR #272).
+- TikTok and other lazy extractors report their captions (upstream #268; based on the fix by @kevin9327 in upstream PR #272). Three-letter codes such as `eng-US` match `--sub-lang en`.
 - Frames are extracted when the output folder contains `%` (fix by @MrAndyPuppy in upstream PR #259).
-- `--sub-lang pt` picks the spoken `pt-orig` track instead of the machine-translated `pt`, which YouTube often refuses with HTTP 429.
+- `--sub-lang pt` picks the spoken `pt-orig` track instead of the machine-translated `pt`, which YouTube often refuses with HTTP 429. `--sub-lang pt-BR` accepts it too when there is no `pt-BR` track.
 
 ### Added
 - `install-local.sh` installs the committed skill into `~/.claude/skills/watch`, without the plugin or its SessionStart hook.

@@ -52,3 +52,9 @@ def test_overlapping_separate_display_regions_are_not_merged(tmp_path):
     out = parse(tmp_path, 'WEBVTT\n\n00:00.000 --> 00:02.000 line:10%\nHello\n\n00:01.000 --> 00:03.000 line:90%\nHello\n')
     assert len(out) == 2
     assert all(set(s) == {'start', 'end', 'text'} for s in out)
+
+
+def test_repeated_lines_in_human_captions_are_speech(tmp_path):
+    out = parse(tmp_path, 'WEBVTT\n\n00:01.000 --> 00:03.000\n- Are you sure?\n- No.\n\n'
+                '10:00.000 --> 10:02.000\n- No.\n- Why?\n')
+    assert [s['text'] for s in out] == ['- Are you sure? - No.', '- No. - Why?']

@@ -272,7 +272,7 @@ After reading a transcript, the agent can pin “look here” moments with `--ti
 
 ## Captions, authentication, and partial results
 
-Auto caption selection uses original-language evidence when available, preferring same-language manual captions before original ASR. It requests at most one track. Unknown provenance is labeled unknown. `--sub-lang CODE` / `WATCH_SUB_LANG` chooses an explicit language: the spoken track when the video has one (including a dub), otherwise a translation.
+Auto caption selection uses original-language evidence when available, preferring same-language manual captions before original ASR. It requests at most one track. Unknown provenance is labeled unknown. `--sub-lang CODE` / `WATCH_SUB_LANG` chooses an explicit language: human captions first, then the spoken or dubbed track, then a machine translation. A regional code such as `pt-BR` also accepts a track with no region, never a different region.
 
 Authentication is opt-in:
 

@@ -13,6 +13,8 @@ from runtime import configure_stdio
 TIME = r'(?:[0-9]{2,}:)?[0-5][0-9]:[0-5][0-9][.,][0-9]{3}'
 TIMING_RE = re.compile(rf'^\s*({TIME})\s+-->\s+({TIME})(?:\s+.*)?$')
 TAG_RE = re.compile(r'<[^>]*>')
+# Per-word timing tags appear only in auto-generated (rolling) captions.
+WORD_TIME_RE = re.compile(rf'<{TIME}>')
 
 
 class Segments(list):
@@ -52,6 +54,7 @@ def _seconds(stamp: str) -> float:
 def parse_vtt(path: str) -> list[dict]:
     lines = Path(path).read_text(encoding='utf-8-sig').splitlines()
     segments = []
+    rolling = any(WORD_TIME_RE.search(line) for line in lines)
     previous_last = None  # Last spoken line of the previous cue, for YouTube rolling captions.
     i = 0
     while i < len(lines):
@@ -80,8 +83,8 @@ def parse_vtt(path: str) -> list[dict]:
         last = parts[spoken[-1]] if spoken else None
         # YouTube auto-captions roll: each cue repeats the previous cue's last line on top,
         # and a 10 ms cue repeats it alone. Drop only that carried-over line, so separate
-        # cues that repeat speech are kept.
-        if spoken and parts[spoken[0]] == previous_last and (len(spoken) > 1 or end - start <= 0.02):
+        # cues that repeat speech are kept. Human captions never roll: a repeat there is speech.
+        if rolling and spoken and parts[spoken[0]] == previous_last and (len(spoken) > 1 or end - start <= 0.02):
             parts[spoken[0]] = ''
         previous_last = last
         text = ' '.join(parts).strip()

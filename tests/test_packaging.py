@@ -60,14 +60,14 @@ def test_copied_skill_runs_gemini_engine_check_outside_repository(tmp_path):
 
 
 @pytest.mark.skipif(os.name == 'nt' or not shutil.which('rsync'), reason='needs bash and rsync')
-def test_install_local_replaces_only_a_watch_skill(tmp_path):
+def test_install_local_replaces_only_its_own_copy(tmp_path):
     repo, dest = tmp_path / 'repo', tmp_path / 'skills' / 'watch'
     shutil.copytree(ROOT / 'skills/watch', repo / 'skills/watch', ignore=shutil.ignore_patterns('__pycache__'))
     shutil.copy2(ROOT / 'install-local.sh', repo)
     git = ['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false']
     for args in (['init', '-q'], ['add', '-A'], ['commit', '-qm', 'x']):
         subprocess.run([*git, *args], check=True)
-    def install():
+    def install(dest=dest):
         return subprocess.run(['bash', str(repo / 'install-local.sh')], capture_output=True, encoding='utf-8',
                               env={**os.environ, 'WATCH_SKILL_DIR': str(dest)})
     assert install().returncode == 0
@@ -75,7 +75,12 @@ def test_install_local_replaces_only_a_watch_skill(tmp_path):
     assert install().returncode == 0
     assert (dest / 'scripts/watch.py').is_file() and not (dest / 'stale.py').exists()
 
-    (dest / 'SKILL.md').write_text('---\nname: other\n---\n', encoding='utf-8')
+    link = tmp_path / 'link'
+    link.symlink_to(dest)
+    assert install(link).returncode != 0
+    assert install('skills/watch').returncode != 0  # relative: would hit the repo itself
+
+    (dest / 'INSTALLED_COMMIT').unlink()  # someone else's skill, even one also named watch
     (dest / 'mine.txt').write_text('keep', encoding='utf-8')
     assert install().returncode != 0 and (dest / 'mine.txt').is_file()
 

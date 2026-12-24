@@ -86,9 +86,7 @@ def test_fetch_captions_requests_one_exact_track(monkeypatch, tmp_path):
     result = download.fetch_captions(URL, tmp_path / '100% 한 글', cookies_from_browser='firefox:profile')
     download.download_url(URL, tmp_path, context=result, cookies_from_browser='firefox:profile')
     metadata, captions, media = calls
-    assert '--write-subs' in metadata and '--write-auto-subs' in metadata
-    assert metadata[metadata.index('--sub-langs') + 1] == '-all'
-    assert '--no-write-subs' not in metadata and '--no-write-auto-subs' not in metadata
+    assert '--no-write-subs' in metadata and '--no-write-auto-subs' in metadata
     assert metadata[-2:] == ['--', URL]
     assert captions[captions.index('--sub-langs') + 1] == '-all,^ko$'
     assert '--load-info-json' in captions and URL not in captions
@@ -181,3 +179,45 @@ def test_explicit_language_prefers_spoken_track_over_translation():
     assert download.select_caption(info, 'pt-PT')['key'] == 'pt-PT'  # an exact region is respected
     info['subtitles'] = _tracks('pt')
     assert download.select_caption(info, 'pt')['kind'] == 'manual'  # human captions still win
+
+
+def test_multi_audio_keeps_declared_language_and_region():
+    def pick(language, *keys, manual=()):
+        return download.select_caption({'extractor_key': 'Youtube', 'language': language, 'subtitles': _tracks(*manual),
+                                        'automatic_captions': _tracks(*keys)})['key']
+    assert pick('en', 'ar-orig', 'de-orig', 'en') == 'en'  # no English -orig: a dub is not the source
+    assert pick('es-ES', 'es-419-orig', 'es-ES-orig') == 'es-ES-orig'
+    assert pick('pt-PT', manual=('pt-BR', 'pt-PT')) == 'pt-PT'
+
+
+def test_regional_request_accepts_only_a_regionless_track():
+    info = {'extractor_key': 'Youtube', 'language': 'pt-BR',
+            'automatic_captions': _tracks('en-US-orig', 'es-US-orig', 'pt', 'pt-orig')}
+    assert download.select_caption(info, 'pt-BR')['key'] == 'pt-orig'
+    assert download.select_caption(info, 'es-MX') is None
+
+
+def test_three_letter_language_codes():
+    info = {'extractor_key': 'TikTok', 'subtitles': _tracks('ara-SA', 'eng-US', 'spa-ES')}
+    assert download.select_caption(info)['key'] == 'eng-US'
+    assert download.select_caption(info, 'es')['key'] == 'spa-ES'
+
+
+@pytest.mark.parametrize('extractor,passes', [('TikTok', 2), ('Youtube', 1)])
+def test_lazy_extractors_get_a_second_metadata_pass(monkeypatch, tmp_path, extractor, passes):
+    calls = []
+    def run(cmd):
+        calls.append(cmd)
+        directory = Path(cmd[cmd.index('-o') + 1].rsplit('/video.', 1)[0].replace('%%', '%'))
+        if '--load-info-json' in cmd:
+            (directory / 'video.eng-US.vtt').write_text('WEBVTT\n\n00:00.000 --> 00:01.000\nhello\n')
+            return
+        assert not (directory / 'video.info.json').exists()  # yt-dlp may be configured not to overwrite
+        subtitles = _tracks('eng-US') if '--write-subs' in cmd else {}
+        (directory / 'video.info.json').write_text(json.dumps({'extractor_key': extractor, 'subtitles': subtitles}))
+    monkeypatch.setattr(download, '_run', run)
+    result = download.fetch_captions(URL, tmp_path)
+    assert len([c for c in calls if '--load-info-json' not in c]) == passes
+    assert bool(result['subtitle_path']) == (extractor == 'TikTok')
+    if passes == 2:
+        assert calls[1][calls[1].index('--sub-langs') + 1] == '-all' and calls[1][-2:] == ['--', URL]

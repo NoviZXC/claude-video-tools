@@ -116,7 +116,7 @@ python3 "${SKILL_DIR}/scripts/watch.py" "<URL-or-local-path>" --question "<the u
 | `--no-dedup` | Preserve near-identical selected frames |
 | `--whisper groq|openai|whisperx` | Select this run's fallback; captions still come first |
 | `--no-whisper` | Disable every speech fallback, including local; conflicts with `--whisper` |
-| `--sub-lang CODE` | Select one caption language; the spoken `-orig` track is preferred over a translation. Default `auto` picks the original language |
+| `--sub-lang CODE` | Select one caption language. Order: human captions, then the spoken (or dubbed) track, then a machine translation. `pt-BR` also accepts a plain `pt` track, never another region. Default `auto` picks the original language |
 | `--cookies FILE` | Explicit cookie jar; yt-dlp may update it |
 | `--cookies-from-browser BROWSER` | Explicit browser selector, including a profile if supplied; conflicts with `--cookies` |
 | `--out-dir DIR` | Create this run's disposable child directory inside DIR |

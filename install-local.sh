@@ -11,9 +11,13 @@ if [[ -n "$(git status --porcelain -- skills/watch)" ]]; then
   echo "error: skills/watch has uncommitted changes; commit them first" >&2
   exit 1
 fi
-# rsync --delete below: only ever replace an existing copy of this same skill.
-if [[ -e "$DEST" ]] && ! grep -qx 'name: watch' "$DEST/SKILL.md" 2>/dev/null; then
-  echo "error: $DEST exists and is not the watch skill; not touching it" >&2
+if [[ "$DEST" != /* ]]; then
+  echo "error: WATCH_SKILL_DIR must be an absolute path" >&2
+  exit 1
+fi
+# rsync --delete below: only ever replace a copy this script made. INSTALLED_COMMIT marks one.
+if [[ -L "$DEST" ]] || [[ -e "$DEST" && ! -f "$DEST/INSTALLED_COMMIT" ]]; then
+  echo "error: $DEST was not created by this script; move it away first" >&2
   exit 1
 fi
 
