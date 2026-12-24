@@ -3,7 +3,7 @@
 **Ask Claude Code about a video.** Give the `watch` skill a link or a local file. It pulls timestamped frames and the transcript, and Claude answers from what is on screen and what is said.
 
 ```text
-/watch https://www.youtube.com/watch?v=eRsGyueVLvQ what is she searching for?
+/watch https://youtu.be/eRsGyueVLvQ what is she after?
 ```
 
 ![Three frames that watch extracted from the short film Sintel, each with its timestamp and the caption spoken at that moment: "This blade has a dark past", "I'm searching for someone", "A dragon".](docs/images/example.jpg)
@@ -90,8 +90,8 @@ Ask in plain language, or type the command. With the plugin it appears as `/watc
 ```text
 /watch https://youtu.be/VIDEO_ID summarize this talk
 /watch ~/Movies/screen-recording.mp4 when does the UI break?
-/watch talk.mp4 --start 2:15 --end 2:45 what does the slide say?
-/watch https://youtu.be/VIDEO_ID --detail transcript --sub-lang es
+/watch talk.mp4 --start 2:15 --end 2:45 read the slide
+/watch talk.mp4 --detail transcript
 ```
 
 | Option | What it does |
