@@ -94,8 +94,8 @@ def _summary(raw: dict, url: str) -> dict:
 
 
 # TikTok and others label tracks with ISO 639-2/3 codes ('eng-US'); compare them as two letters.
-_ISO3 = {'ara': 'ar', 'cmn': 'zh', 'deu': 'de', 'eng': 'en', 'fra': 'fr', 'hin': 'hi', 'ind': 'id', 'ita': 'it',
-         'jpn': 'ja', 'kor': 'ko', 'nld': 'nl', 'pol': 'pl', 'por': 'pt', 'rus': 'ru', 'spa': 'es', 'tha': 'th',
+_ISO3 = {'ara': 'ar', 'cmn': 'zh', 'deu': 'de', 'ell': 'el', 'eng': 'en', 'fra': 'fr', 'hin': 'hi', 'ind': 'id', 'ita': 'it',
+         'jpn': 'ja', 'kor': 'ko', 'nld': 'nl', 'pol': 'pl', 'por': 'pt', 'rus': 'ru', 'spa': 'es', 'swe': 'sv', 'tha': 'th',
          'tur': 'tr', 'ukr': 'uk', 'vie': 'vi', 'zho': 'zh'}
 
 
@@ -103,6 +103,11 @@ def _lang(code) -> str:
     """Bare language of a track key or language tag: 'pt-BR-orig' -> 'pt', 'eng-US' -> 'en'."""
     base = str(code or '').split('-')[0].lower()
     return _ISO3.get(base, base)
+
+
+def _tag(code: str) -> str:
+    """Language tag with a two-letter language: 'eng-US' -> 'en-us'."""
+    return '-'.join([_lang(code), *code.lower().split('-')[1:]])
 
 
 def _is_youtube(info: dict) -> bool:
@@ -124,14 +129,14 @@ def select_caption(info: dict, language: str = 'auto') -> dict | None:
     target = language if explicit else original or declared
     def matches(key):
         base = key.removesuffix('-orig')
-        if key == target or base == target:
+        if key == target or (target and _tag(base) == _tag(target)):
             return True
         # A requested region accepts a track without one, never a different region.
         return bool(target) and _lang(base) == _lang(target) and not (regional and '-' in base)
     def rank(key):
         base = key.removesuffix('-orig')
         # An explicit language means what is spoken: a plain 'pt' next to 'pt-orig' is a machine translation.
-        return (regional and base != target, explicit and key not in originals, key != target,
+        return (regional and _tag(base) != _tag(target), explicit and key not in originals, key != target,
                 key != f'{target}-orig', base != declared, key)
     def english_first(key):  # Unknown source language: prefer English over alphabetical order.
         return _lang(key) != 'en', key
@@ -170,14 +175,13 @@ def fetch_captions(url: str, out_dir: Path, *, sub_lang='auto', cookies_file=Non
         metadata = [*_common(run, auth), '--skip-download', '--write-info-json']
         _run([*metadata, '--no-write-subs', '--no-write-auto-subs', '--', url])
         info = _read_metadata(info_path)
+        result.update(info=_summary(info, url), info_path=str(info_path))
         if not (info.get('subtitles') or info.get('automatic_captions') or _is_youtube(info)):
             # Lazy extractors (TikTok, etc.) leave subtitles empty unless write flags are on.
             # --sub-langs -all still writes no files. Not for YouTube, where these flags also
             # list a machine translation of every manual track ('fr-de': French from German).
-            info_path.unlink()
-            _run([*metadata, '--write-subs', '--write-auto-subs', '--sub-langs', '-all', '--', url])
+            _run([*metadata, '--force-overwrites', '--write-subs', '--write-auto-subs', '--sub-langs', '-all', '--', url])
             info = _read_metadata(info_path)
-        result.update(info=_summary(info, url), info_path=str(info_path))
         track = select_caption(info, sub_lang)
         if not track:
             return result

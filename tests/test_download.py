@@ -201,6 +201,8 @@ def test_three_letter_language_codes():
     info = {'extractor_key': 'TikTok', 'subtitles': _tracks('ara-SA', 'eng-US', 'spa-ES')}
     assert download.select_caption(info)['key'] == 'eng-US'
     assert download.select_caption(info, 'es')['key'] == 'spa-ES'
+    assert download.select_caption(info, 'en-US')['key'] == 'eng-US'
+    assert download.select_caption(info, 'en-GB') is None
 
 
 @pytest.mark.parametrize('extractor,passes', [('TikTok', 2), ('Youtube', 1)])
@@ -212,7 +214,6 @@ def test_lazy_extractors_get_a_second_metadata_pass(monkeypatch, tmp_path, extra
         if '--load-info-json' in cmd:
             (directory / 'video.eng-US.vtt').write_text('WEBVTT\n\n00:00.000 --> 00:01.000\nhello\n')
             return
-        assert not (directory / 'video.info.json').exists()  # yt-dlp may be configured not to overwrite
         subtitles = _tracks('eng-US') if '--write-subs' in cmd else {}
         (directory / 'video.info.json').write_text(json.dumps({'extractor_key': extractor, 'subtitles': subtitles}))
     monkeypatch.setattr(download, '_run', run)
@@ -221,3 +222,16 @@ def test_lazy_extractors_get_a_second_metadata_pass(monkeypatch, tmp_path, extra
     assert bool(result['subtitle_path']) == (extractor == 'TikTok')
     if passes == 2:
         assert calls[1][calls[1].index('--sub-langs') + 1] == '-all' and calls[1][-2:] == ['--', URL]
+        assert '--force-overwrites' in calls[1]  # yt-dlp may be configured not to overwrite
+
+
+def test_failed_lazy_pass_keeps_first_metadata(monkeypatch, tmp_path):
+    def run(cmd):
+        if '--write-subs' in cmd:
+            raise SystemExit('HTTP 429')
+        directory = Path(cmd[cmd.index('-o') + 1].rsplit('/video.', 1)[0].replace('%%', '%'))
+        (directory / 'video.info.json').write_text(json.dumps({'extractor_key': 'TikTok', 'title': 'Kept', 'duration': 9}))
+    monkeypatch.setattr(download, '_run', run)
+    result = download.fetch_captions(URL, tmp_path)
+    assert result['info']['title'] == 'Kept' and Path(result['info_path']).is_file()
+    assert result['errors'] == ['HTTP 429']
