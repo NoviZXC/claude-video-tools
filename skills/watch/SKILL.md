@@ -4,7 +4,7 @@ description: Watch a video (URL or local path). Downloads with yt-dlp, extracts 
 license: MIT
 allowed-tools: Bash, Read, AskUserQuestion
 metadata:
-  version: "0.3.2"
+  version: "0.4.0"
 ---
 
 # /watch
@@ -15,7 +15,7 @@ Run the bundled Python script. With the **gemini** engine (a `GEMINI_API_KEY` is
 
 `SKILL_DIR` is the absolute directory containing this SKILL.md; `scripts/` sits beside it.
 
-Commands below use `python3` for macOS/Linux. On Windows, verify a working Python 3.10+ with `python --version` or `py -3 --version` and use that interpreter. `python3` is not always a Store alias; inspect the actual result. In PowerShell use `$SKILL_DIR` rather than Bash variable syntax, for example:
+Commands below use `python3` for macOS/Linux. Check `python3 --version` first: if it is older than 3.10 (macOS ships 3.9), use a newer interpreter such as `/opt/homebrew/bin/python3` in every command. On Windows, verify a working Python 3.10+ with `python --version` or `py -3 --version` and use that interpreter. `python3` is not always a Store alias; inspect the actual result. In PowerShell use `$SKILL_DIR` rather than Bash variable syntax, for example:
 
 ```powershell
 python "$SKILL_DIR/scripts/setup.py" --json
@@ -116,7 +116,7 @@ python3 "${SKILL_DIR}/scripts/watch.py" "<URL-or-local-path>" --question "<the u
 | `--no-dedup` | Preserve near-identical selected frames |
 | `--whisper groq|openai|whisperx` | Select this run's fallback; captions still come first |
 | `--no-whisper` | Disable every speech fallback, including local; conflicts with `--whisper` |
-| `--sub-lang CODE` | Select one exact caption language; default `auto` prefers original-language evidence |
+| `--sub-lang CODE` | Select one caption language; the spoken `-orig` track is preferred over a translation. Default `auto` picks the original language |
 | `--cookies FILE` | Explicit cookie jar; yt-dlp may update it |
 | `--cookies-from-browser BROWSER` | Explicit browser selector, including a profile if supplied; conflicts with `--cookies` |
 | `--out-dir DIR` | Create this run's disposable child directory inside DIR |

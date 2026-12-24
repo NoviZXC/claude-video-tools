@@ -2,6 +2,23 @@
 
 All notable changes to `/watch` are documented here.
 
+## [0.4.0] — 2026-12-24
+
+First release of the NoviZXC fork, based on upstream 0.3.2.
+
+### Fixed
+- Dubbed YouTube videos use the captions of the language actually spoken instead of the alphabetically first dub (upstream #247, #257; fix by @hass-87 in upstream PR #292).
+- YouTube auto-captions no longer repeat every line about three times (upstream #281; same PR #292).
+- TikTok and other lazy extractors report their captions (upstream #268; fix by @kevin9327 in upstream PR #272).
+- Frames are extracted when the output folder contains `%` (fix by @MrAndyPuppy in upstream PR #259).
+- `--sub-lang pt` picks the spoken `pt-orig` track instead of the machine-translated `pt`, which YouTube often refuses with HTTP 429.
+
+### Added
+- `install-local.sh` installs the committed skill into `~/.claude/skills/watch`, without the plugin or its SessionStart hook.
+
+### Changed
+- `SKILL.md` tells the agent to check for Python 3.10+ before running, since macOS ships 3.9.
+
 ## [0.3.2] — 2026-09-25
 
 ### Changed

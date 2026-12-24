@@ -1,5 +1,7 @@
 # /watch
 
+> **Fork.** This is [NoviZXC](https://github.com/NoviZXC)'s maintained version of [bradautomates/claude-video](https://github.com/bradautomates/claude-video) by Bradley Bonanno (MIT), started from v0.3.2. See the [changelog](CHANGELOG.md) for what differs. The install steps below still point to the original project; to install this fork in Claude Code, clone it and run `./install-local.sh`.
+
 Give an agent video evidence: a URL or local file becomes timestamped frames and a transcript. Install it in Claude Code (the desktop app, VS Code, or a terminal), or use it with Codex and other [Agent Skills](https://agentskills.io) hosts. Native captions come first; optional local WhisperX or Groq/OpenAI transcription handles videos without captions.
 
 ## Choose your app
@@ -270,7 +272,7 @@ After reading a transcript, the agent can pin “look here” moments with `--ti
 
 ## Captions, authentication, and partial results
 
-Auto caption selection uses original-language evidence when available, preferring same-language manual captions before original ASR. It requests at most one track. Unknown provenance is labeled unknown. `--sub-lang CODE` / `WATCH_SUB_LANG` chooses an explicit language, which may be a translation.
+Auto caption selection uses original-language evidence when available, preferring same-language manual captions before original ASR. It requests at most one track. Unknown provenance is labeled unknown. `--sub-lang CODE` / `WATCH_SUB_LANG` chooses an explicit language: the spoken track when the video has one (including a dub), otherwise a translation.
 
 Authentication is opt-in:
 
