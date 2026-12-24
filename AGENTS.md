@@ -1,17 +1,20 @@
-# claude-video / watch skill
+# claude-video-tools / watch skill
 
 Agent Skills package that gives an agent a video input. Installable across Claude Code (most common host), Codex, Cursor, GitHub Copilot, and 50+ other [Agent Skills](https://agentskills.io) hosts. Pure-stdlib Python that orchestrates `yt-dlp` + `ffmpeg` and an optional Whisper API or separately managed local WhisperX process.
+
+Maintained fork of [bradautomates/claude-video](https://github.com/bradautomates/claude-video), started from v0.3.2. Pull requests go to `NoviZXC/claude-video-tools`; `gh` can default to the original repository, so always pass `--repo NoviZXC/claude-video-tools`.
 
 ## Structure
 
 - `skills/watch/SKILL.md` — canonical skill contract the model reads when `/watch` fires. Source of truth for behavior across every host.
 - `skills/watch/scripts/watch.py` — entry point; orchestrates download → frames → transcript.
-- `skills/watch/scripts/{download,frames,transcribe,whisper,local_whisperx,setup,config,runtime}.py` — yt-dlp wrapper, ffmpeg frame extraction + auto-fps, caption/Whisper transcription, preflight/installer, shared config.
-- `skills/watch/scripts/build-skill.sh` — builds `dist/watch.skill` for claude.ai upload (dev-only).
+- `skills/watch/scripts/{download,frames,transcribe,whisper,local_whisperx,gemini,setup,config,runtime}.py` — yt-dlp wrapper, ffmpeg frame extraction + auto-fps, caption/Whisper transcription, optional Gemini engine, preflight/installer, shared config.
+- `skills/watch/scripts/build-skill.sh` — builds `dist/watch.skill`, the bundle attached to releases (dev-only).
+- `install-local.sh` — installs the committed skill into `~/.claude/skills/watch` without the plugin or its hook. Refuses uncommitted changes and folders it did not create.
 - `hooks/` — Claude Code SessionStart setup-status hook (Claude Code only).
 - `.claude-plugin/` — `plugin.json` + `marketplace.json` (Claude Code plugin + local marketplace).
 - `.codex-plugin/plugin.json` — Codex/agents manifest; `"skills": "./skills/"` points the Agent Skills CLI at the self-contained skill folder.
-- `.agents/plugins/marketplace.json` — agents marketplace listing pointing at the repo-root plugin.
+- `.agents/plugins/marketplace.json` — agents marketplace listing. Codex installs whatever repository its `url` names, so it must point at this fork.
 - `CLAUDE.md` → `@AGENTS.md` — generic-agent entry point.
 - `tests/` — pytest suite (ffmpeg-synthesized clips; no network).
 
@@ -27,9 +30,11 @@ Agent Skills package that gives an agent a video input. Installable across Claud
 
 | Surface | Install |
 |---------|---------|
-| Claude Code | `/plugin marketplace add bradautomates/claude-video` then `/plugin install watch@claude-video` |
-| Codex / Cursor / Copilot / +50 | `npx skills add bradautomates/claude-video -g` |
-| claude.ai (web) | upload `dist/watch.skill` (built by `skills/watch/scripts/build-skill.sh`) |
+| Claude Code plugin | `claude plugin marketplace add NoviZXC/claude-video-tools` then `claude plugin install watch@claude-video` |
+| Claude Code, no plugin | `./install-local.sh` |
+| Codex / Cursor / Copilot / +50 | `npx skills add NoviZXC/claude-video-tools -g --skill watch` |
+
+The marketplace keeps the name `claude-video`: renaming it breaks `watch@claude-video` for existing installs and `dev-sync.sh`. Regular claude.ai chat and Cowork are not supported.
 
 ## Commands
 
@@ -37,8 +42,11 @@ Agent Skills package that gives an agent a video input. Installable across Claud
 # Tests (stdlib + pytest; ffmpeg required for frame tests)
 .venv/bin/pytest -q                # or: python3 -m pytest -q
 
-# Build the claude.ai upload bundle (archives skills/watch/ as the bundle root)
+# Build the standalone bundle (archives skills/watch/ as the bundle root)
 bash skills/watch/scripts/build-skill.sh   # → dist/watch.skill
+
+# Install the current commit into ~/.claude/skills/watch
+./install-local.sh
 
 # Dev: mirror the working tree into the installed Claude Code plugin cache
 ./dev-sync.sh                       # --dry-run to preview

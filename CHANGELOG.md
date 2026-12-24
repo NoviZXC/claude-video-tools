@@ -2,6 +2,14 @@
 
 All notable changes to `/watch` are documented here.
 
+## [Unreleased]
+
+### Fixed
+- The Codex marketplace listing installs this fork. It still pointed at the original repository and installed 0.3.2.
+
+### Changed
+- README rewritten for this fork, and the plugin manifests link to it.
+
 ## [0.4.0] — 2026-12-24
 
 First release of the NoviZXC fork, based on upstream 0.3.2.
