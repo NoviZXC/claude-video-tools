@@ -114,7 +114,9 @@ def select_caption(info: dict, language: str = 'auto') -> dict | None:
     for kind, tracks in (('manual', manual), ('automatic', automatic)):
         keys = sorted(tracks, key=english_first)
         if target:
-            keys = sorted((k for k in keys if matches(k)), key=lambda k: (k != target, k != f'{target}-orig', k))
+            # An explicit language means what is spoken: a plain 'pt' next to 'pt-orig' is a machine translation.
+            keys = sorted((k for k in keys if matches(k)), key=lambda k: (
+                language != 'auto' and k not in originals, k != target, k != f'{target}-orig', k))
         if keys:
             key = keys[0]
             # Auto mode must prefer original ASR to translated/dubbed metadata.

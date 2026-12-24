@@ -169,3 +169,15 @@ def test_actual_ytdlp_exact_track_with_inherited_all(monkeypatch, tmp_path, stat
 def test_explicit_regional_language_is_not_silently_replaced():
     assert download.select_caption({'subtitles': _tracks('en-US')}, 'en-GB') is None
     assert download.select_caption({'subtitles': _tracks('en-US')}, 'en')['key'] == 'en-US'
+
+
+def test_explicit_language_prefers_spoken_track_over_translation():
+    # Seen on 5rjTOvbQAeU: 'pt' is a machine translation (often HTTP 429); 'pt-orig' is the speech.
+    info = {'extractor_key': 'Youtube', 'language': 'pt-BR',
+            'automatic_captions': _tracks('en', 'en-US-orig', 'es', 'es-US-orig', 'pt', 'pt-orig', 'pt-PT')}
+    assert download.select_caption(info, 'pt')['key'] == 'pt-orig'
+    assert download.select_caption(info, 'es')['key'] == 'es-US-orig'  # dubbed audio, not the source
+    assert download.select_caption(info, 'es')['provenance'] == 'requested translation'
+    assert download.select_caption(info, 'pt-PT')['key'] == 'pt-PT'  # an exact region is respected
+    info['subtitles'] = _tracks('pt')
+    assert download.select_caption(info, 'pt')['kind'] == 'manual'  # human captions still win
