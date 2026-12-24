@@ -36,3 +36,4 @@ V2_CONCERNS.md   export-ignore
 # Build config itself
 .gitignore      export-ignore
 .gitattributes  export-ignore
+install-local.sh export-ignore

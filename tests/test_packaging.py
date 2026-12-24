@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -55,3 +57,28 @@ def test_copied_skill_runs_gemini_engine_check_outside_repository(tmp_path):
     result = subprocess.run([sys.executable, str(target / 'scripts/watch.py'), 'https://youtu.be/abc', '--engine', 'gemini'],
                             capture_output=True, encoding='utf-8', env=env)
     assert result.returncode != 0 and 'GEMINI_API_KEY' in result.stderr
+
+
+@pytest.mark.skipif(os.name == 'nt' or not shutil.which('rsync'), reason='needs bash and rsync')
+def test_install_local_replaces_only_a_watch_skill(tmp_path):
+    repo, dest = tmp_path / 'repo', tmp_path / 'skills' / 'watch'
+    shutil.copytree(ROOT / 'skills/watch', repo / 'skills/watch', ignore=shutil.ignore_patterns('__pycache__'))
+    shutil.copy2(ROOT / 'install-local.sh', repo)
+    git = ['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false']
+    for args in (['init', '-q'], ['add', '-A'], ['commit', '-qm', 'x']):
+        subprocess.run([*git, *args], check=True)
+    def install():
+        return subprocess.run(['bash', str(repo / 'install-local.sh')], capture_output=True, encoding='utf-8',
+                              env={**os.environ, 'WATCH_SKILL_DIR': str(dest)})
+    assert install().returncode == 0
+    (dest / 'stale.py').write_text('old', encoding='utf-8')
+    assert install().returncode == 0
+    assert (dest / 'scripts/watch.py').is_file() and not (dest / 'stale.py').exists()
+
+    (dest / 'SKILL.md').write_text('---\nname: other\n---\n', encoding='utf-8')
+    (dest / 'mine.txt').write_text('keep', encoding='utf-8')
+    assert install().returncode != 0 and (dest / 'mine.txt').is_file()
+
+    (repo / 'skills/watch/SKILL.md').write_text('dirty', encoding='utf-8')
+    refused = install()
+    assert refused.returncode != 0 and 'uncommitted' in refused.stderr
