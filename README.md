@@ -145,6 +145,8 @@ With a `GEMINI_API_KEY`, Google's Gemini model watches the whole video and Claud
 
 ## Contributing
 
+Found a bug? [Open an issue](https://github.com/NoviZXC/claude-video-tools/issues) with the video link, the command you used and the error. Leave out API keys and cookies.
+
 Pull requests are welcome, including ones still waiting on the original project. A branch from any fork of `claude-video` can be [opened as a pull request here](https://github.com/NoviZXC/claude-video-tools/compare), and your commits keep your name.
 
 ```bash

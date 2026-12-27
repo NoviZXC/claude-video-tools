@@ -2,14 +2,6 @@
 
 All notable changes to `/watch` are documented here.
 
-## [Unreleased]
-
-### Fixed
-- The Codex marketplace listing installs this fork. It still pointed at the original repository and installed 0.3.2.
-
-### Changed
-- README rewritten for this fork, and the plugin manifests link to it.
-
 ## [0.4.0] — 2026-12-24
 
 First release of the NoviZXC fork, based on upstream 0.3.2.
@@ -20,12 +12,14 @@ First release of the NoviZXC fork, based on upstream 0.3.2.
 - TikTok and other lazy extractors report their captions (upstream #268; based on the fix by @kevin9327 in upstream PR #272). Three-letter codes such as `eng-US` match `--sub-lang en`.
 - Frames are extracted when the output folder contains `%` (fix by @MrAndyPuppy in upstream PR #259).
 - `--sub-lang pt` picks the spoken `pt-orig` track instead of the machine-translated `pt`, which YouTube often refuses with HTTP 429. `--sub-lang pt-BR` accepts it too when there is no `pt-BR` track.
+- The Codex marketplace listing installs this fork. It still pointed at the original repository and installed 0.3.2.
 
 ### Added
 - `install-local.sh` installs the committed skill into `~/.claude/skills/watch`, without the plugin or its SessionStart hook.
 
 ### Changed
 - `SKILL.md` tells the agent to check for Python 3.10+ before running, since macOS ships 3.9.
+- README rewritten for this fork, and the plugin manifests link to it.
 
 ## [0.3.2] — 2026-09-25
 
